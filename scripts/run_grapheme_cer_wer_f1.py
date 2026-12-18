@@ -1,0 +1,189 @@
+﻿import csv
+import regex
+from pathlib import Path
+
+SAMPLE_DIR = Path("data/raw/indicstr12_sample")
+GT_PATH = SAMPLE_DIR / "ground_truth.tsv"
+
+ENGINES = {
+    "tesseract": SAMPLE_DIR / "tesseract_output",
+    "surya": SAMPLE_DIR / "surya_output",
+    "paddleocr_vl": SAMPLE_DIR / "paddleocr_output",
+    "gemini": SAMPLE_DIR / "gemini_output",
+    "gemma": SAMPLE_DIR / "gemma_output",
+    "chandra": SAMPLE_DIR / "chandra_output",
+}
+
+# Tamil pre-base dependent vowel signs (matras) that render visually before
+# their base consonant despite being Unicode-encoded after it.
+PRE_BASE_MATRAS = {"\u0bc6", "\u0bc7", "\u0bc8"}  # E, EE, AI
+
+
+def grapheme_clusters(text):
+    return regex.findall(r"\X", text.strip())
+
+
+def load_ground_truth():
+    gt = {}
+    with open(GT_PATH, encoding="utf-8-sig") as f:
+        reader = csv.reader(f, delimiter="\t")
+        for row in reader:
+            if len(row) < 2:
+                continue
+            stem = Path(row[0]).stem
+            gt[stem] = row[1].strip()
+    return gt
+
+
+def levenshtein_ops(ref, hyp):
+    n, m = len(ref), len(hyp)
+    dp = [[0] * (m + 1) for _ in range(n + 1)]
+    for i in range(n + 1):
+        dp[i][0] = i
+    for j in range(m + 1):
+        dp[0][j] = j
+    for i in range(1, n + 1):
+        for j in range(1, m + 1):
+            if ref[i - 1] == hyp[j - 1]:
+                dp[i][j] = dp[i - 1][j - 1]
+            else:
+                dp[i][j] = 1 + min(dp[i - 1][j], dp[i][j - 1], dp[i - 1][j - 1])
+    ops = []
+    i, j = n, m
+    while i > 0 or j > 0:
+        if i > 0 and j > 0 and ref[i - 1] == hyp[j - 1] and dp[i][j] == dp[i - 1][j - 1]:
+            ops.append(("match", i - 1, j - 1))
+            i -= 1
+            j -= 1
+        elif i > 0 and j > 0 and dp[i][j] == dp[i - 1][j - 1] + 1:
+            ops.append(("sub", i - 1, j - 1))
+            i -= 1
+            j -= 1
+        elif i > 0 and dp[i][j] == dp[i - 1][j] + 1:
+            ops.append(("del", i - 1, None))
+            i -= 1
+        else:
+            ops.append(("ins", None, j - 1))
+            j -= 1
+    ops.reverse()
+    return ops
+
+
+def compute_cer(ref_clusters, hyp_clusters):
+    ops = levenshtein_ops(ref_clusters, hyp_clusters)
+    s = sum(1 for op in ops if op[0] == "sub")
+    d = sum(1 for op in ops if op[0] == "del")
+    ins = sum(1 for op in ops if op[0] == "ins")
+    n = len(ref_clusters)
+    cer = (s + d + ins) / n if n else 0.0
+    return cer, s, d, ins, ops
+
+
+def compute_wer(ref_text, hyp_text):
+    ref_words = ref_text.split()
+    hyp_words = hyp_text.split()
+    ops = levenshtein_ops(ref_words, hyp_words)
+    s = sum(1 for op in ops if op[0] == "sub")
+    d = sum(1 for op in ops if op[0] == "del")
+    ins = sum(1 for op in ops if op[0] == "ins")
+    n = len(ref_words)
+    return (s + d + ins) / n if n else 0.0
+
+
+def detect_reorder(ref_clusters, hyp_clusters, ops):
+    reorder_positions = set()
+    for op in ops:
+        kind, ri, hi = op
+        if kind not in ("sub", "del"):
+            continue
+        ref_cluster = ref_clusters[ri]
+        if len(ref_cluster) < 2:
+            continue
+        base, matra = ref_cluster[0], ref_cluster[-1]
+        if matra not in PRE_BASE_MATRAS:
+            continue
+        if hi is None:
+            nearby = [o for o in ops if o[0] in ("ins", "sub") and o[2] is not None]
+        else:
+            nearby = [
+                o for o in ops
+                if o[0] in ("ins", "sub") and o[2] is not None and abs(o[2] - hi) <= 2
+            ]
+        hyp_near_text = "".join(hyp_clusters[o[2]] for o in nearby)
+        m_pos = hyp_near_text.find(matra)
+        b_pos = hyp_near_text.find(base)
+        if m_pos != -1 and b_pos != -1 and m_pos < b_pos:
+            reorder_positions.add(ri)
+    return reorder_positions
+
+
+def score_pair(ref_text, hyp_text):
+    ref_clusters = grapheme_clusters(ref_text)
+    hyp_clusters = grapheme_clusters(hyp_text)
+    cer, s, d, ins, ops = compute_cer(ref_clusters, hyp_clusters)
+    wer = compute_wer(ref_text, hyp_text)
+    reorder_set = detect_reorder(ref_clusters, hyp_clusters, ops)
+    e_total = s + d + ins
+    r = len(reorder_set)
+    m = e_total - r
+    n = len(ref_clusters)
+    return {
+        "cer": cer,
+        "wer": wer,
+        "f1_reorder": (r / n if n else 0.0),
+        "f1_misread": (m / n if n else 0.0),
+        "n_clusters": n,
+        "sub": s,
+        "del": d,
+        "ins": ins,
+    }
+
+
+def main():
+    gt = load_ground_truth()
+    print(f"Loaded {len(gt)} ground-truth entries", flush=True)
+    rows = []
+
+    for engine, out_dir in ENGINES.items():
+        if not out_dir.exists():
+            print(f"{engine}: output dir {out_dir} not found, skipping", flush=True)
+            continue
+
+        total_cer = total_wer = total_reorder = total_misread = 0.0
+        count = 0
+
+        for stem, ref_text in gt.items():
+            txt_path = out_dir / f"{stem}.txt"
+            if not txt_path.exists():
+                continue
+            hyp_text = txt_path.read_text(encoding="utf-8-sig").strip()
+            result = score_pair(ref_text, hyp_text)
+            total_cer += result["cer"]
+            total_wer += result["wer"]
+            total_reorder += result["f1_reorder"]
+            total_misread += result["f1_misread"]
+            count += 1
+            rows.append({"engine": engine, "image": stem, **result})
+
+        if count:
+            print(
+                f"{engine}: n={count}  avg grapheme-CER={total_cer / count:.4f}  "
+                f"avg WER={total_wer / count:.4f}  "
+                f"avg F1-reorder={total_reorder / count:.4f}  "
+                f"avg F1-misread={total_misread / count:.4f}",
+                flush=True,
+            )
+        else:
+            print(f"{engine}: 0 matching outputs found in {out_dir}", flush=True)
+
+    if rows:
+        out_csv = SAMPLE_DIR / "grapheme_cer_wer_f1_results.csv"
+        with open(out_csv, "w", newline="", encoding="utf-8") as f:
+            writer = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
+            writer.writeheader()
+            writer.writerows(rows)
+        print(f"\nWrote per-image results to {out_csv}", flush=True)
+
+
+if __name__ == "__main__":
+    main()
