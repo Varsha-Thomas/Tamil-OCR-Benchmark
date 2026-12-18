@@ -1,0 +1,17 @@
+cff-version: 1.2.0
+message: "If you use this software, benchmark or dashboard, please cite it as below."
+title: "Tamil OCR Benchmark: a grapheme-aware benchmark, error diagnosis and leaderboard for Tamil OCR"
+type: software
+authors:
+  - family-names: Thomas
+    given-names: Varsha
+repository-code: "https://github.com/Varsha-Thomas/Tamil-OCR-Benchmark"
+url: "https://tamil-ocr-benchmark.vercel.app/"
+license: MIT
+date-released: 2026-12-18
+keywords:
+  - Tamil
+  - OCR
+  - benchmark
+  - evaluation
+  - grapheme

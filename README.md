@@ -93,3 +93,18 @@ Open http://localhost:3000. To save submissions to the shared leaderboard, set `
 ## Licence
 
 MIT. See [`LICENSE`](LICENSE).
+
+## Citation
+
+This project is free to use, but if you use the code, the metrics, the benchmark results or the dashboard in your work, please cite it:
+
+```bibtex
+@software{thomas2026tamilocrbenchmark,
+  author  = {Thomas, Varsha},
+  title   = {Tamil OCR Benchmark: a grapheme-aware benchmark, error diagnosis and leaderboard for Tamil OCR},
+  year    = {2026},
+  url     = {https://github.com/Varsha-Thomas/Tamil-OCR-Benchmark}
+}
+```
+
+GitHub also shows a "Cite this repository" button on the repo page, generated from `CITATION.cff`. Please keep the copyright notice in `LICENSE` whenever you copy or modify the code.
