@@ -1,32 +1,95 @@
-# Tamil OCR: benchmark, error diagnosis and leaderboard
+# Tamil OCR Benchmark
 
-A project on OCR for Tamil. It runs seven OCR engines (Tesseract, EasyOCR, Surya, PaddleOCR-VL, Chandra, Gemma, Gemini) on Tamil images, scores them at grapheme-cluster level, diagnoses what kinds of substitution errors each engine makes, and publishes the results in a web leaderboard.
+A grapheme-aware benchmark for Tamil OCR: scripts that run and score seven OCR engines, tools that diagnose *what kind* of mistakes each engine makes, and a public leaderboard and dataset viewer built with Next.js.
 
-## What is here
+Tamil is written in aksharas, where a consonant, a vowel sign and a virama combine into one visible unit. A character-level error rate treats those pieces as separate characters, so it can over-count some errors and hide others. This project scores OCR at the level of whole grapheme clusters and breaks errors down by type, so two engines with the same error rate can be told apart.
 
-| Path | Contents |
+**Live dashboard:** https://tamil-ocr-benchmark.vercel.app/
+
+## What's inside
+
+| Path | What it is |
 |---|---|
-| `scripts/` | Python scripts: running the engines, CER / WER / F1 scoring, the structural scores (ASIS, DAEP), and the error-diagnosis analyses (bootstrap intervals, sensitivity and fairness checks, rater agreement, post-correction demo) |
-| `dashboard/` | A Next.js leaderboard and dataset viewer for grapheme-aware Tamil OCR benchmarking (see `dashboard/README.md`) |
+| `scripts/` | Python scripts: running the engines, cleaning their output, grapheme-level CER / WER / F1, akshara-level structural scores, and the error-diagnosis analyses |
+| `dashboard/` | A Next.js web app: leaderboard, charts, dataset viewer, head-to-head comparison, and a model-submission page with a downloadable CLI |
 
-## Error diagnosis in short
+## Engines
 
-Each OCR output is aligned to the reference at grapheme-cluster level. Every substitution is then diagnosed on three layers: the script of the replacement, the edit type within Tamil letters, and the validity of the resulting word.
+Seven OCR engines from three generations are compared:
 
-Main analysis scripts: `r3_2_threshold.py` (sensitivity of the CER >= 5 exclusion), `r3_ci_engine_results.py` (bootstrap intervals), `r3_4_bootstrap.py` (Cohen's kappa with intervals), `r3_6_fairness.py` and `r3_6b_substitution_rate.py` (effect of empty outputs), `r3_7_postcorrection.py` and `r3_7b_cv_corrector.py` (post-correction demo), `build_rater_form.py` / `score_rater_form.py` (independent rater), `r_llm_sensitivity.py` (Gemini and Gemma re-runs).
+- **Classical:** Tesseract, EasyOCR
+- **Deep-learning / layout-based:** Surya, PaddleOCR-VL
+- **Vision-language models:** Chandra, Gemma, Gemini
 
-## Setup
+The dashboard also accepts community submissions through any HTTP(S) OCR API.
+
+## Data
+
+Evaluation uses five Tamil datasets: handwritten pages photographed for this project, synthetically rendered Tamil text, handwritten words, synthetically rendered words, and the IndicSTR12 scene-text set. The public dashboard includes a 30-image sample with ground truth and all engines' predictions.
+
+The full datasets are **not** in this repository. Several come from IIIT-ILOCR and IndicSTR12, which have their own licences, so obtain them from their original sources and place them under `data/`.
+
+## Metrics
+
+All scoring is done on Unicode grapheme clusters, so a vowel sign or virama stays attached to its base letter.
+
+- **CER / WER**, aggregated by median so one garbage output cannot dominate a model's score.
+- **Reorder / misread F1**: every substitution is classed as a *reorder* (right base letter, wrong vowel sign) or a *misread* (anything else).
+- **Catastrophic-output detection**: flags looping, repeated or runaway text independently of the raw error rate.
+- **ASIS** (Akshara Structural Integrity Score): the share of reference aksharas read completely intact.
+- **DAEP** (Decomposed Akshara Error Profile): each non-intact akshara is assigned to one of *base*, *matra*, *attach* or *compound*.
+
+### Error diagnosis
+
+Beyond a single error rate, each substitution can be diagnosed on three layers: the **script** of the replacement (Tamil, Latin, another Indic script, a symbol), the **edit type** within Tamil letters, and the **validity** of the resulting word against a Tamil lexicon. The scripts also cover bootstrap confidence intervals, sensitivity and fairness checks (for example, how empty outputs affect rankings), inter-rater agreement with Cohen's kappa, and a small post-correction demonstration.
+
+## The dashboard
+
+The deployed dashboard is at https://tamil-ocr-benchmark.vercel.app/. Features of the web app in `dashboard/`:
+
+- **Leaderboard** with CER and WER charts, an error-category heatmap and per-image variance plots
+- **How It Works** page with the metric definitions and a worked example
+- **Dataset viewer** showing each sample image with ground truth and every engine's output
+- **Head-to-head** comparison of two to four engines
+- **Submit a Model**: point it at your own OCR API and it is scored live on the public set
+- **Downloadable CLI** to test a local model with the exact same scoring
+
+See [`dashboard/README.md`](dashboard/README.md) for details, deployment on Vercel and the security notes.
+
+## Getting started
+
+### Scripts
 
 ```
 pip install -r requirements.txt
 ```
 
-Run scripts from the project root. API keys are read from environment variables (for example `DATALAB_API_KEY`, `SARVAM_API_KEY`, and the Gemini key); set your own and never commit them. Tesseract must be installed separately.
+Run scripts from the project root. API keys are read from environment variables, never from the code:
 
-## Data
+| Variable | Used by |
+|---|---|
+| Gemini key (read by `genai.Client()`) | Gemini and Gemma scripts |
+| `DATALAB_API_KEY` | Chandra scripts |
+| `SARVAM_API_KEY` | Sarvam scripts |
 
-The datasets, engine outputs and the rater answer key are not in this repository. The datasets come from IIIT-ILOCR and IndicSTR12 and have their own licences; obtain them from the original sources and place them under `data/`. The 191,307-word Tamil lexicon, built from 275 freely licensed Tamil e-books, is embedded in `scripts/run_crutch_v10.py`; if you reuse it, follow the licences of the original sources.
+Tesseract must be installed separately for the Tesseract scripts. Never commit keys or `.env` files.
 
-Hosted-model results (Gemini, Gemma) are a dated snapshot from September 2026 and may change.
+### Dashboard
 
-Licence: MIT (see `LICENSE`).
+```
+cd dashboard
+npm install
+npm run dev
+```
+
+Open http://localhost:3000. To save submissions to the shared leaderboard, set `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` in a local `.env.local` file. To password-protect the "How It Works" page, set `ABOUT_PAGE_PASSWORD`.
+
+## Notes
+
+- The 191,307-word Tamil lexicon used for word validity was built from 275 freely licensed Tamil e-books. It is embedded in `scripts/run_crutch_v10.py`; if you reuse it, follow the licences of the original sources.
+- Results from hosted models (Gemini, Gemma, Chandra) are a dated snapshot from 2026 and may change as the models are updated.
+- Script file names such as `run_*_v2` and `compute_crutch_ratio_v*` are kept as they were during development, so you can follow how the method evolved.
+
+## Licence
+
+MIT. See [`LICENSE`](LICENSE).
