@@ -13,17 +13,19 @@ A grapheme-aware benchmark for Tamil OCR: scripts that run and score seven OCR e
 
 Tamil is written in aksharas, where a consonant, a vowel sign and a virama combine into one visible unit. A character error rate treats those pieces as separate characters, so it cannot tell *how* a word went wrong. Scoring whole aksharas separates engines that a plain error rate ranks together.
 
-| Engine | Median CER | Median WER | ASIS (aksharas read intact) | Images |
-|---|---|---|---|---|
-| Gemini | 0.000 | 0.000 | 87.8% | 664 |
-| EasyOCR | 0.500 | 1.000 | 37.4% | 664 |
-| Chandra | 0.667 | 1.000 | 78.0% | 664 |
-| Gemma | 0.667 | 1.000 | 59.8% | 664 |
-| Tesseract | 0.842 | 1.000 | 25.9% | 664 |
-| Surya | 1.000 | 1.000 | 37.1% | 664 |
-| PaddleOCR-VL | 1.000 | 1.000 | 21.3% | 663 |
+| Engine | Median CER | Median WER | ASIS (aksharas read intact) | 95% CI for ASIS | Images |
+|---|---|---|---|---|---|
+| Gemini | 0.000 | 0.000 | 87.8% | [82.8, 91.4] | 664 |
+| EasyOCR | 0.500 | 1.000 | 37.4% | [32.7, 43.4] | 664 |
+| Chandra | 0.667 | 1.000 | 78.0% | [71.2, 83.0] | 664 |
+| Gemma | 0.667 | 1.000 | 59.8% | [50.1, 68.8] | 664 |
+| Tesseract | 0.842 | 1.000 | 25.9% | [23.0, 29.6] | 664 |
+| Surya | 1.000 | 1.000 | 37.1% | [28.4, 46.1] | 664 |
+| PaddleOCR-VL | 1.000 | 1.000 | 21.3% | [14.7, 30.3] | 663 |
 
-*Median CER and WER are per image (grapheme-cluster level, lower is better). ASIS is the share of reference aksharas that come through completely intact, summed over all images (higher is better). Images flagged as catastrophic outputs (runaway or looping text) are excluded from ASIS. The same numbers are on the live leaderboard.*
+*Median CER and WER are per image (grapheme-cluster level, lower is better). ASIS is the share of reference aksharas that come through completely intact, summed over all images (higher is better). Images flagged as catastrophic outputs (runaway or looping text) are excluded from ASIS. The same numbers are on the live leaderboard. The 95% intervals are bootstrap intervals over images (2,000 resamples, images resampled within each dataset), computed by `scripts/r_asis_ci.py`.*
+
+**Which gaps are real?** Comparing two engines on the same images, Chandra is ahead of Gemma by 18.3 points of ASIS (95% CI 7.0 to 29.6), Gemini ahead of Chandra by 9.8 (6.5 to 15.5), Gemma ahead of EasyOCR by 22.4 (12.5 to 31.4) and Surya ahead of PaddleOCR-VL by 15.1 (6.3 to 23.4). Two gaps are *not* distinguishable: EasyOCR and Surya (0.3 points, CI -7.7 to 9.5) and Tesseract and PaddleOCR-VL (6.4 points, CI -1.0 to 12.6). The intervals are wide because a few long handwritten pages hold many aksharas.
 
 **Finding:** the error rate alone hides real differences. Chandra and Gemma tie at a median CER of 0.667, yet Chandra reads 78.0% of aksharas intact against Gemma's 59.8%. EasyOCR has a lower median CER (0.500) than Chandra or Gemma but keeps only 37.4% of aksharas intact. Surya and PaddleOCR-VL also tie at 1.000, but at 37.1% and 21.3% intact. Two caveats apply to those last rows: Surya's layout step skips small word crops and returns nothing, and PaddleOCR-VL never returns an empty string, so its failures look like confident transcriptions in other scripts (Tibetan, digits and others).
 
@@ -141,7 +143,7 @@ After step 3, each dataset folder also holds one output folder per engine (`tess
 pip install -r requirements.txt
 ```
 
-Install Tesseract (with the Tamil language data) separately, and install each engine's own package as needed (EasyOCR, Surya, PaddleOCR). API keys go in environment variables: `DATALAB_API_KEY` (Chandra), the Gemini key read by `genai.Client()` (Gemini and Gemma), and `SARVAM_API_KEY` (Sarvam).
+Install Tesseract (with the Tamil language data) separately, and install each engine's own package as needed (EasyOCR, Surya, PaddleOCR). API keys go in environment variables: `DATALAB_API_KEY` (Chandra), the Gemini key read by `genai.Client()` (Gemini and Gemma).
 
 ### 3. Run the engines
 
@@ -160,7 +162,7 @@ Gemini and Gemma are called through the Google GenAI API as `gemini-3.5-flash-li
 
 > Transcribe only the text exactly as it visually appears in this image, character by character. Do not translate, explain, describe, or add any commentary. Do not complete partial words or extend the text beyond what is visible, even if it looks like a fragment of a longer phrase or slogan - transcribe only the exact visible characters. If no readable text is visible anywhere in the image, output nothing at all: an empty response, not a description of the image or an explanation of why there is no text.
 
-Results from prompted models depend on the prompt. `scripts/r_llm_sensitivity.py` re-runs both models with a second independent run, temperature 0, and a short alternative prompt ("Extract the Tamil text from this image.") to measure that.
+Results from prompted models depend on the prompt. `scripts/r_llm_sensitivity.py` re-runs Gemini with a second independent run, temperature 0, and a short alternative prompt ("Extract the Tamil text from this image.") to measure that. Gemma was not tested.
 
 ### 4. Score
 
@@ -212,6 +214,7 @@ Open http://localhost:3000. To save submissions to the shared leaderboard, set `
 
 ## Notes
 
+- The Sarvam scripts in `scripts/` are from an early trial. Sarvam is not one of the seven benchmarked engines, and no Sarvam results are scored or reported here.
 - The 191,307-word Tamil lexicon used for word validity was built from words that occur at least twice in 275 books from FreeTamilEBooks. It is embedded in `scripts/run_crutch_v10.py`. If you reuse it, follow the licences of the original books.
 - Results from hosted models (Gemini, Gemma, Chandra) are a dated snapshot from 2026 and may change as the models are updated.
 - Superseded script versions and early experiments are kept in `scripts/archive/`; `scripts/` holds the current ones.

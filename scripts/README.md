@@ -20,7 +20,8 @@ The scripts were written over several months. The files in this folder are the c
 | Script | Purpose |
 |---|---|
 | `run_tesseract_*.py`, `run_easyocr*.py`, `run_surya_*.py`, `run_paddleocr*.py` | The local engines. `*_self_collected` is for the handwritten pages, `*_indicstr12*` for IndicSTR12 |
-| `run_chandra*.py`, `run_sarvam*.py` | Hosted OCR APIs (keys in environment variables) |
+| `run_chandra*.py` | Chandra, a hosted OCR API (key in an environment variable) |
+| `run_sarvam*.py` | Early trial of the Sarvam API. Sarvam is not one of the seven benchmarked engines and its outputs are not scored |
 | `run_gemini_gemma_self_collected.py`, `run_gemini_gemma_v3.py` | Gemini and Gemma with the fixed transcription prompt (handwritten pages; IndicSTR12) |
 | `clean_chandra_output_v2.py`, `clean_sarvam_output.py` | Strip markdown (image links, headings) from raw Chandra and Sarvam output |
 | `ocr_output_classifier.py` | Classify each output by script (Tamil only, mixed, Latin, empty, known artifact) |
@@ -57,7 +58,8 @@ The scripts were written over several months. The files in this folder are the c
 | `r3_6_fairness.py`, `r3_6b_substitution_rate.py` | Effect of empty outputs on rankings |
 | `r3_7_postcorrection.py`, `r3_7b_cv_corrector.py` | One-letter lexicon corrector, including a leave-one-dataset-out version |
 | `build_rater_form.py`, `score_rater_form.py` | Build a shuffled 60-item form for an independent reader and score the returned form |
-| `r_llm_sensitivity.py` | Re-run Gemini and Gemma with a second run, temperature 0 and a reworded prompt |
+| `r_llm_sensitivity.py` | Re-run Gemini with a second run, temperature 0 and a reworded prompt (Gemma was not tested) |
+| `r_asis_ci.py` | Bootstrap 95% confidence intervals for the pooled ASIS, and a paired comparison of two engines |
 | `r_tesseract_psm_check.py` | Find which Tesseract page-segmentation setting produced saved outputs |
 
 ## Archive
