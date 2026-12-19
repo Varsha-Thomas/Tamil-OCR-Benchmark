@@ -1,78 +1,142 @@
 # Tamil OCR Benchmark
 
-A grapheme-aware benchmark for Tamil OCR: scripts that run and score seven OCR engines, tools that diagnose *what kind* of mistakes each engine makes, and a public leaderboard and dataset viewer built with Next.js.
-
-Tamil is written in aksharas, where a consonant, a vowel sign and a virama combine into one visible unit. A character-level error rate treats those pieces as separate characters, so it can over-count some errors and hide others. This project scores OCR at the level of whole grapheme clusters and breaks errors down by type, so two engines with the same error rate can be told apart.
+A grapheme-aware benchmark for Tamil OCR: scripts that run and score seven OCR engines on 664 Tamil images, tools that diagnose *what kind* of mistakes each engine makes, and a public leaderboard.
 
 **Live dashboard:** https://tamil-ocr-benchmark.vercel.app/
 
-## What's inside
+![Leaderboard screenshot](docs/dashboard.png)
 
-| Path | What it is |
-|---|---|
-| `scripts/` | Python scripts: running the engines, cleaning their output, grapheme-level CER / WER / F1, akshara-level structural scores, and the error-diagnosis analyses |
-| `dashboard/` | A Next.js web app: leaderboard, charts, dataset viewer, head-to-head comparison, and a model-submission page with a downloadable CLI |
+## Headline result
 
-## Engines
+Tamil is written in aksharas, where a consonant, a vowel sign and a virama combine into one visible unit. A character error rate treats those pieces as separate characters, so it cannot tell *how* a word went wrong. Scoring whole aksharas separates engines that a plain error rate ranks together.
 
-Seven OCR engines from three generations are compared:
+| Engine | Median CER | Median WER | ASIS (aksharas read intact) | Images |
+|---|---|---|---|---|
+| Gemini | 0.000 | 0.000 | 87.8% | 664 |
+| EasyOCR | 0.500 | 1.000 | 37.4% | 664 |
+| Chandra | 0.667 | 1.000 | 78.0% | 664 |
+| Gemma | 0.667 | 1.000 | 59.8% | 664 |
+| Tesseract | 0.842 | 1.000 | 25.9% | 664 |
+| Surya | 1.000 | 1.000 | 37.1% | 664 |
+| PaddleOCR-VL | 1.000 | 1.000 | 21.3% | 663 |
 
-- **Classical:** Tesseract, EasyOCR
-- **Deep-learning / layout-based:** Surya, PaddleOCR-VL
-- **Vision-language models:** Chandra, Gemma, Gemini
+*Median CER and WER are per image (grapheme-cluster level, lower is better). ASIS is the share of reference aksharas that come through completely intact, summed over all images (higher is better). Images flagged as catastrophic outputs (runaway or looping text) are excluded from ASIS. The same numbers are on the live leaderboard.*
 
-The dashboard also accepts community submissions through any HTTP(S) OCR API.
+**Finding:** the error rate alone hides real differences. Chandra and Gemma tie at a median CER of 0.667, yet Chandra reads 78.0% of aksharas intact against Gemma's 59.8%. EasyOCR has a lower median CER (0.500) than Chandra or Gemma but keeps only 37.4% of aksharas intact. Surya and PaddleOCR-VL also tie at 1.000, but at 37.1% and 21.3% intact. Two caveats apply to those last rows: Surya's layout step skips small word crops and returns nothing, and PaddleOCR-VL never returns an empty string, so its failures look like confident transcriptions in other scripts (Tibetan, digits and others).
 
 ## Data
 
-Evaluation uses five Tamil datasets: handwritten pages photographed for this project, synthetically rendered Tamil text, handwritten words, synthetically rendered words, and the IndicSTR12 scene-text set. The public dashboard includes a 30-image sample with ground truth and all engines' predictions.
+664 images in five datasets. Four of them are the benchmark's main sets; IndicSTR12 is scored on the structural metrics.
 
-The full datasets are **not** in this repository. Several come from IIIT-ILOCR and IndicSTR12, which have their own licences, so obtain them from their original sources and place them under `data/`.
+| Dataset | Images | Content | Where the reference text comes from |
+|---|---|---|---|
+| Handwritten pages | 64 | Handwritten Tamil pages photographed for this project | Typed manually by the project team |
+| Synthetic text | 100 | Synthetically rendered Tamil text (IIIT-ILOCR) | Provided with the dataset |
+| Handwritten words | 100 | Random sample (fixed seed 42) of the IIIT-ILOCR handwritten-words test set | Provided with the dataset |
+| Synthetic words | 100 | Synthetically rendered Tamil words (IIIT-ILOCR) | Provided with the dataset |
+| IndicSTR12 | 300 | Tamil scene-text images | Provided with the dataset |
 
-## Metrics
+The images are **not** in this repository. IIIT-ILOCR and IndicSTR12 have their own licences, so get them from the original sources. The public dashboard shows a 30-image sample.
 
-All scoring is done on Unicode grapheme clusters, so a vowel sign or virama stays attached to its base letter.
+## Human validation
 
-- **CER / WER**, aggregated by median so one garbage output cannot dominate a model's score.
-- **Reorder / misread F1**: every substitution is classed as a *reorder* (right base letter, wrong vowel sign) or a *misread* (anything else).
-- **Catastrophic-output detection**: flags looping, repeated or runaway text independently of the raw error rate.
-- **ASIS** (Akshara Structural Integrity Score): the share of reference aksharas read completely intact.
-- **DAEP** (Decomposed Akshara Error Profile): each non-intact akshara is assigned to one of *base*, *matra*, *attach* or *compound*.
+The error taxonomy was checked against human readers rather than trusted on its own. Six Tamil readers took part: five from the project team and one independent reader who is not on the team. They rated samples of classified substitutions on forms that hid the rule's label, the engine and the dataset, in shuffled order, each giving an independent first reading.
 
-### Error diagnosis
+Agreement is reported as **Cohen's κ**, which measures agreement beyond what chance alone would give (0 is chance level, 1 is perfect agreement), with 95% bootstrap confidence intervals.
 
-Beyond a single error rate, each substitution can be diagnosed on three layers: the **script** of the replacement (Tamil, Latin, another Indic script, a symbol), the **edit type** within Tamil letters, and the **validity** of the resulting word against a Tamil lexicon. The scripts also cover bootstrap confidence intervals, sensitivity and fairness checks (for example, how empty outputs affect rankings), inter-rater agreement with Cohen's kappa, and a small post-correction demonstration.
+| Layer | What was rated | Agreement |
+|---|---|---|
+| Edit type (base, matra, attach, compound) | Which part of the letter changed | κ = 0.90, almost perfect between annotators. The independent reader agreed with the rule at κ = 0.80 (95% CI 0.64 to 0.92, 53 of 60 items) |
+| Word validity, visual similarity | Whether the output word is real Tamil; whether two letters look alike | κ = 0.36 to 0.44, moderate, so these are treated as exploratory |
 
-## The dashboard
+## How errors are measured
 
-The deployed dashboard is at https://tamil-ocr-benchmark.vercel.app/. Features of the web app in `dashboard/`:
+All scoring works on Unicode grapheme clusters, so a vowel sign or virama stays attached to its base letter.
 
-- **Leaderboard** with CER and WER charts, an error-category heatmap and per-image variance plots
-- **How It Works** page with the metric definitions and a worked example
-- **Dataset viewer** showing each sample image with ground truth and every engine's output
-- **Head-to-head** comparison of two to four engines
-- **Submit a Model**: point it at your own OCR API and it is scored live on the public set
-- **Downloadable CLI** to test a local model with the exact same scoring
+- **CER / WER**, aggregated by median so one garbage output cannot dominate an engine's score.
+- **Reorder / misread F1**: each substitution is classed as a reorder (right base letter, wrong vowel sign) or a misread (anything else).
+- **Catastrophic-output detection**: flags looping, repeated or runaway text.
+- **ASIS and DAEP**: the share of aksharas read intact, and a split of every non-intact akshara into *base*, *matra*, *attach* or *compound* errors.
+- **Three-layer diagnosis** of each substitution: the script of the replacement (Tamil, Latin, another Indic script, symbol), the edit type within Tamil letters, and whether the resulting word is valid Tamil against a lexicon.
 
-See [`dashboard/README.md`](dashboard/README.md) for details, deployment on Vercel and the security notes.
+## Repository layout
 
-## Getting started
+| Path | Contents |
+|---|---|
+| `scripts/` | Python scripts for running the engines, scoring, and analysis. Start with [`scripts/README.md`](scripts/README.md), which maps the pipeline in order |
+| `dashboard/` | The Next.js leaderboard, dataset viewer, head-to-head page and model-submission page. See [`dashboard/README.md`](dashboard/README.md) |
 
-### Scripts
+## Reproduce the results
+
+The scripts read the data from a `data/raw/` folder, which you create yourself. Run every command from the project root.
+
+### 1. Folder layout
+
+```
+data/raw/
+  self_collected_handwritten/
+    images/                  the images (.jpg / .png)
+    ground_truth.tsv         one line per image: file name <TAB> reference text
+  synthetic_r_tamil_sample/        same layout
+  hw_words_tamil_sample/           same layout
+  synthetic_indicstr_tamil_sample/ same layout
+  indicstr12_sample/               same layout
+```
+
+After step 3, each dataset folder also holds one output folder per engine (`tesseract_output_v2/`, `surya_output_v2/`, `paddleocr_output_v2/`, `gemini_output_v2/`, `gemma_output_v2/`, `chandra_output_v2/`, `easyocr_output/`), each with one `<image name>.txt` per image.
+
+### 2. Install
 
 ```
 pip install -r requirements.txt
 ```
 
-Run scripts from the project root. API keys are read from environment variables, never from the code:
+Install Tesseract (with the Tamil language data) separately, and install each engine's own package as needed (EasyOCR, Surya, PaddleOCR). API keys go in environment variables: `DATALAB_API_KEY` (Chandra), the Gemini key read by `genai.Client()` (Gemini and Gemma), and `SARVAM_API_KEY` (Sarvam).
 
-| Variable | Used by |
-|---|---|
-| Gemini key (read by `genai.Client()`) | Gemini and Gemma scripts |
-| `DATALAB_API_KEY` | Chandra scripts |
-| `SARVAM_API_KEY` | Sarvam scripts |
+### 3. Run the engines
 
-Tesseract must be installed separately for the Tesseract scripts. Never commit keys or `.env` files.
+Each engine runner has the dataset folder set at the top of the file (`IMAGES_DIR` and `OUT_DIR`). Variants for the handwritten pages (`*_self_collected.py`) and IndicSTR12 (`*_indicstr12*.py`) are included; for another dataset, change those two paths.
+
+```
+python scripts/run_tesseract_self_collected.py
+python scripts/run_easyocr_self_collected.py
+python scripts/run_surya_self_collected.py
+python scripts/run_paddleocr_self_collected.py
+python scripts/run_chandra_self_collected.py
+python scripts/run_gemini_gemma_self_collected.py
+```
+
+Gemini and Gemma use the models `gemini-3.5-flash-lite` and `gemma-4-26b-a4b-it` with one fixed prompt, set in `run_gemini_gemma_self_collected.py`.
+
+### 4. Score
+
+```
+python scripts/run_grapheme_cer_wer_f1_self_collected.py
+python scripts/run_asis_daep_v2.py
+```
+
+The first writes per-image CER, WER and F1 to `data/raw/<dataset>/grapheme_cer_wer_f1_results_<dataset>.csv`; the second writes the ASIS and DAEP tables. The other datasets have their own `run_grapheme_cer_wer_f1_<dataset>.py` scripts.
+
+### 5. Diagnose substitutions
+
+```
+python scripts/run_f3_confusion_extend.py
+python scripts/run_crutch_v10.py
+```
+
+This builds the census of every substitution and classifies it on the three layers, writing `crutch_v10_substitutions.csv` to the project root.
+
+### 6. Analyses
+
+```
+python scripts/r3_2_threshold.py .          # sensitivity of the CER >= 5 exclusion rule
+python scripts/r3_ci_engine_results.py .    # bootstrap confidence intervals
+python scripts/r3_6_fairness.py .           # effect of empty outputs on rankings
+python scripts/r3_6b_substitution_rate.py .
+python scripts/r3_7_postcorrection.py .     # post-correction demonstration
+```
+
+Rater agreement: `build_rater_form.py` builds a shuffled 60-item form and a hidden key; `score_rater_form.py <returned.xlsx>` computes κ with a bootstrap interval. Fixed random seeds are set inside each script.
 
 ### Dashboard
 
@@ -82,17 +146,13 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:3000. To save submissions to the shared leaderboard, set `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` in a local `.env.local` file. To password-protect the "How It Works" page, set `ABOUT_PAGE_PASSWORD`.
+Open http://localhost:3000. To save submissions to the shared leaderboard, set `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` in a local `.env.local`. To password-protect the "How It Works" page, set `ABOUT_PAGE_PASSWORD`.
 
 ## Notes
 
-- The 191,307-word Tamil lexicon used for word validity was built from 275 freely licensed Tamil e-books. It is embedded in `scripts/run_crutch_v10.py`; if you reuse it, follow the licences of the original sources.
+- The 191,307-word Tamil lexicon used for word validity was built from words that occur at least twice in 275 books from FreeTamilEBooks. It is embedded in `scripts/run_crutch_v10.py`. If you reuse it, follow the licences of the original books.
 - Results from hosted models (Gemini, Gemma, Chandra) are a dated snapshot from 2026 and may change as the models are updated.
-- Script file names such as `run_*_v2` and `compute_crutch_ratio_v*` are kept as they were during development, so you can follow how the method evolved.
-
-## Licence
-
-MIT. See [`LICENSE`](LICENSE).
+- Older script versions (`_v2`, `_v3` and so on) are kept so the development history can be followed; `scripts/README.md` says which are current.
 
 ## Citation
 
@@ -107,4 +167,8 @@ This project is free to use, but if you use the code, the metrics, the benchmark
 }
 ```
 
-GitHub also shows a "Cite this repository" button on the repo page, generated from `CITATION.cff`. Please keep the copyright notice in `LICENSE` whenever you copy or modify the code.
+GitHub shows a "Cite this repository" button generated from `CITATION.cff`. Please keep the copyright notice in `LICENSE` when you copy or modify the code.
+
+## Licence
+
+MIT. See [`LICENSE`](LICENSE).
