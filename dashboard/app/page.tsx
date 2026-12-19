@@ -67,6 +67,7 @@ function buildVarianceRows() {
 export default async function LeaderboardPage() {
   const engines = await getEngines();
   const benchmarkEngines = engines.filter((e) => e.source === "benchmark");
+  const fullCorpusEngines = engines.filter((e) => e.source === "benchmark" || e.source === "added");
   const variance = buildVarianceRows();
 
   const best = engines[0];
@@ -131,7 +132,7 @@ export default async function LeaderboardPage() {
       </p>
       <div className="card">
         <CerWerBars
-          rows={benchmarkEngines.map((e) => ({
+          rows={fullCorpusEngines.map((e) => ({
             name: e.name,
             label: e.label,
             color: ENGINE_COLOR[e.name] ?? "#8893a6",
@@ -140,12 +141,12 @@ export default async function LeaderboardPage() {
           }))}
         />
       </div>
-      {engines.length > benchmarkEngines.length && (
+      {engines.length > fullCorpusEngines.length && (
         <p className="hint" style={{ marginTop: -10, marginBottom: 20 }}>
-          Chart shows the seven paper-benchmark engines only, scored on the full n=664 corpus. Sarvam was
-          added after the paper's engine list was fixed and is scored on the same 664 images, so its row in
-          the table below is comparable, but it is not part of the paper's analysis. Community submissions
-          (scored on the smaller 30-image public set, not directly comparable) also appear in the table.
+          Chart shows the seven paper-benchmark engines plus Sarvam, all scored on the same full n=664 corpus.
+          Sarvam was added after the paper's engine list was fixed, so it is not part of the paper's analysis.
+          Community submissions (scored on the smaller 30-image public set, not directly comparable) appear
+          only in the table below.
         </p>
       )}
 
@@ -188,11 +189,11 @@ export default async function LeaderboardPage() {
       <h2>DAEP error-category heatmap</h2>
       <p className="subtitle">
         Where each engine's akshara-level errors actually land, darker means a bigger share of reference aksharas
-        fell into that category. Paper-benchmark engines only.
+        fell into that category. Paper-benchmark engines plus Sarvam (added after the paper), all on the full corpus.
       </p>
       <div className="card">
         <DaepHeatmap
-          rows={benchmarkEngines.map((e) => ({
+          rows={fullCorpusEngines.map((e) => ({
             name: e.name,
             label: e.label,
             values: DAEP_COLS.map((c) => ({ key: c.key, display: c.display, value: e[c.key] })),
