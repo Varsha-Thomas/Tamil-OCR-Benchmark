@@ -1,5 +1,5 @@
-regex
-openpyxl
-pytesseract
-Pillow
-google-genai
+regex==2026.9.10
+openpyxl==3.1.5
+pytesseract==0.3.13
+Pillow==10.4.0
+google-genai==2.24.0
