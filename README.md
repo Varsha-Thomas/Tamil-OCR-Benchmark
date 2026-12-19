@@ -49,6 +49,19 @@ The pooled table hides where each engine breaks. Each cell is **median CER / ASI
 
 Median CER keeps every image, so a runaway output counts as an ordinary failure and an engine cannot improve its CER by producing one. ASIS aligns the output to the reference akshara by akshara, and a runaway output (CER of 5 or more, from looping or captioning text) cannot be aligned in a meaningful way, so those images are left out of ASIS and listed in `asis_daep_catastrophic_v2_<dataset>.csv`. The threshold sits in a natural gap in the data (the highest CER below it is 4.90, the lowest at or above it is 5.00). The exclusion can raise an engine's ASIS slightly, but it affects at most 1.5% of any engine's images (the "catastrophic rate" on the live leaderboard; PaddleOCR-VL is highest). `scripts/r3_2_threshold.py` tests how sensitive the results are to this threshold.
 
+### Does the prompt drive the results?
+
+Gemini was re-run on the four census datasets (handwritten pages, synthetic text, handwritten words, synthetic words) under three changes, using `scripts/r_llm_sensitivity.py`. Rates are errors per 100 reference grapheme clusters.
+
+| Condition | Substitutions | Deletions | Insertions | Output identical to the original run |
+|---|---|---|---|---|
+| Original prompt (the benchmark run) | 11.3 | 3.6 | 7.0 | n/a |
+| Same prompt, second independent run | 11.4 | 3.5 | 7.4 | 63.0% |
+| Same prompt, temperature 0 | 11.8 | 3.6 | 6.8 | 63.6% |
+| Short prompt ("Extract the Tamil text from this image.") | 11.5 | 2.9 | 14.8 | 54.9% |
+
+The substitution rate, which is what the error diagnosis is built on, stays between 11.3 and 11.8 under every change. Temperature 0 does not make the output more stable: only about 63 to 64% of outputs are identical to the original run either way, so run-to-run variation is real. The short prompt doubles the insertion rate (7.0 to 14.8), which means the model returns extra text; the instruction changes how much extra text comes back, not how often a letter is misread. Gemma could not be re-run, so its sensitivity to the prompt is untested.
+
 ## Data
 
 664 images in five datasets. Four of them are the benchmark's main sets; IndicSTR12 is scored on the structural metrics.
@@ -61,11 +74,13 @@ Median CER keeps every image, so a runaway output counts as an ordinary failure 
 | Synthetic words | 100 | Synthetically rendered Tamil words (IIIT-ILOCR) | Provided with the dataset |
 | IndicSTR12 | 300 | Tamil scene-text images | Provided with the dataset |
 
+The handwritten pages were photographed for this project and have not been published, so they should not appear in any model's training data. IIIT-ILOCR and IndicSTR12 are public and may have been seen by some models. Gemini still leads on the unseen pages (ASIS 90.6%, with Chandra close at 88.8%), so its lead is not explained by memorised public data.
+
 The images are **not** in this repository. IIIT-ILOCR and IndicSTR12 have their own licences, so get them from the original sources. The public dashboard shows a 30-image sample.
 
 ## Human validation
 
-The error taxonomy was checked against human readers rather than trusted on its own. Six Tamil readers took part: five from the project team and one independent reader who is not on the team. The five team members were Tamil readers from the author team; the independent reader is a Tamil professor. Rating rounds were 60 items each, and the independent reader rated 60 edit-type items. Items were presented on forms that hid the rule's label, the engine and the dataset, in shuffled order, each reader giving an independent first reading.
+The error taxonomy was checked against human readers rather than trusted on its own. Six Tamil readers took part: five from the author team and one independent reader, a Tamil professor who is not an author. Rating rounds were 60 items each, and the independent reader rated 60 edit-type items. Items were presented on forms that hid the rule's label, the engine and the dataset, in shuffled order, each reader giving an independent first reading.
 
 Agreement is reported as **Cohen's κ**, which measures agreement beyond what chance alone would give (0 is chance level, 1 is perfect agreement), with 95% bootstrap confidence intervals.
 
@@ -140,7 +155,7 @@ python scripts/run_chandra_self_collected.py
 python scripts/run_gemini_gemma_self_collected.py
 ```
 
-Gemini and Gemma are called through the Google GenAI API as `gemini-3.5-flash-lite` and `gemma-4-26b-a4b-it`, one image per call, with no examples and no generation settings changed (API defaults). The prompt used in `run_gemini_gemma_self_collected.py` (handwritten pages) and `run_gemini_gemma_v3.py` (IndicSTR12) is, verbatim:
+Gemini and Gemma are called through the Google GenAI API as `gemini-3.5-flash-lite` and `gemma-4-26b-a4b-it`, one image per call, with no examples and no generation settings changed (API defaults). The same prompt was used for all five datasets (it is set in `run_gemini_gemma_self_collected.py` for the handwritten pages and `run_gemini_gemma_v3.py` for IndicSTR12). Verbatim:
 
 > Transcribe only the text exactly as it visually appears in this image, character by character. Do not translate, explain, describe, or add any commentary. Do not complete partial words or extend the text beyond what is visible, even if it looks like a fragment of a longer phrase or slogan - transcribe only the exact visible characters. If no readable text is visible anywhere in the image, output nothing at all: an empty response, not a description of the image or an explanation of why there is no text.
 
@@ -185,6 +200,14 @@ npm run dev
 ```
 
 Open http://localhost:3000. To save submissions to the shared leaderboard, set `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` in a local `.env.local`. To password-protect the "How It Works" page, set `ABOUT_PAGE_PASSWORD`.
+
+## Limitations
+
+- **The readers are mostly the authors.** Five of the six human readers are on the author team. Annotator-versus-annotator agreement is therefore reported separately from rule-versus-annotator agreement.
+- **One independent reader.** The only reader outside the team is a Tamil professor, who rated 60 edit-type items. Confidence intervals on a sample that size are wide.
+- **The handwritten sample is small.** There are 64 handwritten pages. Differences of a few points between engines on that set should not be read as a ranking.
+- **Two layers are exploratory.** Word validity and visual similarity reached only moderate agreement between readers (κ 0.36 to 0.44), so treat them as descriptive, not validated. The word-validity test also uses a lexicon that does not list every correct Tamil word, so it is a lower bound.
+- **Hosted models change.** Gemini, Gemma and Chandra results are a snapshot from 2026, and the prompt sensitivity of Gemma was not tested.
 
 ## Notes
 
