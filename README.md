@@ -24,6 +24,29 @@ Tamil is written in aksharas, where a consonant, a vowel sign and a virama combi
 
 **Finding:** the error rate alone hides real differences. Chandra and Gemma tie at a median CER of 0.667, yet Chandra reads 78.0% of aksharas intact against Gemma's 59.8%. EasyOCR has a lower median CER (0.500) than Chandra or Gemma but keeps only 37.4% of aksharas intact. Surya and PaddleOCR-VL also tie at 1.000, but at 37.1% and 21.3% intact. Two caveats apply to those last rows: Surya's layout step skips small word crops and returns nothing, and PaddleOCR-VL never returns an empty string, so its failures look like confident transcriptions in other scripts (Tibetan, digits and others).
 
+## Results by dataset
+
+The pooled table hides where each engine breaks. Each cell is **median CER / ASIS** for one dataset (same definitions as above; lower CER and higher ASIS are better).
+
+| Engine | Handwritten pages (64) | Synthetic text (100) | Handwritten words (100) | Synthetic words (100) | IndicSTR12 scene text (300) |
+|---|---|---|---|---|---|
+| Gemini | 0.000 / 90.6% | 0.000 / 93.4% | 0.000 / 86.9% | 0.333 / 59.7% | 0.000 / 80.8% |
+| Chandra | 0.257 / 88.8% | 0.000 / 86.1% | 0.800 / 41.7% | 1.000 / 27.4% | 1.000 / 41.1% |
+| Gemma | 0.224 / 64.8% | 0.236 / 70.2% | 0.600 / 46.1% | 1.000 / 26.0% | 1.000 / 42.3% |
+| EasyOCR | 0.641 / 29.7% | 0.000 / 96.9% | 0.875 / 24.9% | 0.873 / 33.4% | 0.333 / 61.7% |
+| Tesseract | 0.976 / 17.5% | 0.000 / 96.7% | 1.000 / 15.6% | 0.950 / 24.3% | 0.667 / 45.5% |
+| Surya | 0.524 / 40.7% | 0.000 / 93.6% | 1.000 / 0.0% | 1.000 / 15.4% | 1.000 / 6.0% |
+| PaddleOCR-VL | 1.017 / 13.1% | 0.000 / 92.9% | 1.613 / 1.1% | 1.000 / 29.0% | 1.183 / 31.3% |
+
+- **Clean synthetic text is nearly solved.** Five of seven engines read 93 to 97% of aksharas intact with a median CER of 0.000. The engines separate on handwriting and scene text.
+- **Handwriting.** On handwritten pages Gemini reads 90.6% intact and Chandra 88.8%, against 64.8% for Gemma, 29.7% for EasyOCR and 17.5% for Tesseract. On handwritten words only Gemini is above 50% (86.9%; the next best is Gemma at 46.1%).
+- **Surya** scores 0.0% on handwritten words and 6.0% on IndicSTR12 because it returns nothing for most small crops (layout step), not because it reads them badly.
+- **PaddleOCR-VL** has a median CER above 1 on handwritten words (1.613) and IndicSTR12 (1.183): its outputs are longer than the reference, which is the confident-hallucination behaviour described above.
+
+### Why ASIS excludes catastrophic outputs but CER does not
+
+Median CER keeps every image, so a runaway output counts as an ordinary failure and an engine cannot improve its CER by producing one. ASIS aligns the output to the reference akshara by akshara, and a runaway output (CER of 5 or more, from looping or captioning text) cannot be aligned in a meaningful way, so those images are left out of ASIS and listed in `asis_daep_catastrophic_v2_<dataset>.csv`. The threshold sits in a natural gap in the data (the highest CER below it is 4.90, the lowest at or above it is 5.00). The exclusion can raise an engine's ASIS slightly, but it affects at most 1.5% of any engine's images (the "catastrophic rate" on the live leaderboard; PaddleOCR-VL is highest). `scripts/r3_2_threshold.py` tests how sensitive the results are to this threshold.
+
 ## Data
 
 664 images in five datasets. Four of them are the benchmark's main sets; IndicSTR12 is scored on the structural metrics.
@@ -40,7 +63,7 @@ The images are **not** in this repository. IIIT-ILOCR and IndicSTR12 have their 
 
 ## Human validation
 
-The error taxonomy was checked against human readers rather than trusted on its own. Six Tamil readers took part: five from the project team and one independent reader who is not on the team. They rated samples of classified substitutions on forms that hid the rule's label, the engine and the dataset, in shuffled order, each giving an independent first reading.
+The error taxonomy was checked against human readers rather than trusted on its own. Six Tamil readers took part: five from the project team and one independent reader who is not on the team. The five team members were Tamil readers from the author team; the independent reader is a Tamil professor. Rating rounds were 60 items each, and the independent reader rated 60 edit-type items. Items were presented on forms that hid the rule's label, the engine and the dataset, in shuffled order, each reader giving an independent first reading.
 
 Agreement is reported as **Cohen's κ**, which measures agreement beyond what chance alone would give (0 is chance level, 1 is perfect agreement), with 95% bootstrap confidence intervals.
 
@@ -106,7 +129,11 @@ python scripts/run_chandra_self_collected.py
 python scripts/run_gemini_gemma_self_collected.py
 ```
 
-Gemini and Gemma use the models `gemini-3.5-flash-lite` and `gemma-4-26b-a4b-it` with one fixed prompt, set in `run_gemini_gemma_self_collected.py`.
+Gemini and Gemma are called through the Google GenAI API as `gemini-3.5-flash-lite` and `gemma-4-26b-a4b-it`, one image per call, with no examples and no generation settings changed (API defaults). The prompt used in `run_gemini_gemma_self_collected.py` (handwritten pages) and `run_gemini_gemma_v3.py` (IndicSTR12) is, verbatim:
+
+> Transcribe only the text exactly as it visually appears in this image, character by character. Do not translate, explain, describe, or add any commentary. Do not complete partial words or extend the text beyond what is visible, even if it looks like a fragment of a longer phrase or slogan - transcribe only the exact visible characters. If no readable text is visible anywhere in the image, output nothing at all: an empty response, not a description of the image or an explanation of why there is no text.
+
+Results from prompted models depend on the prompt. `scripts/r_llm_sensitivity.py` re-runs both models with a second independent run, temperature 0, and a short alternative prompt ("Extract the Tamil text from this image.") to measure that.
 
 ### 4. Score
 
