@@ -5,6 +5,7 @@ A grapheme-aware benchmark for Tamil OCR: scripts that run and score seven OCR e
 **Live dashboard:** https://tamil-ocr-benchmark.vercel.app/
 
 [![tests](https://github.com/Varsha-Thomas/Tamil-OCR-Benchmark/actions/workflows/tests.yml/badge.svg)](https://github.com/Varsha-Thomas/Tamil-OCR-Benchmark/actions/workflows/tests.yml)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25422684.svg)](https://doi.org/10.5281/zenodo.25422684)
 
 ![Leaderboard screenshot](docs/dashboard.png)
 
@@ -224,6 +225,7 @@ This project is free to use, but if you use the code, the metrics, the benchmark
   author  = {Thomas, Varsha},
   title   = {Tamil OCR Benchmark: a grapheme-aware benchmark, error diagnosis and leaderboard for Tamil OCR},
   year    = {2026},
+  doi     = {10.5281/zenodo.25422684},
   url     = {https://github.com/Varsha-Thomas/Tamil-OCR-Benchmark}
 }
 ```
