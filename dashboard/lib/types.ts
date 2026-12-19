@@ -12,7 +12,9 @@ export interface EvalItem {
 export interface SeedEngine {
   name: string;
   label: string;
-  source: "benchmark";
+  // "benchmark" = one of the paper's seven engines; "added" = scored on the same
+  // full corpus after the paper's engine list was fixed.
+  source: "benchmark" | "added";
   median_cer: number;
   median_wer: number;
   median_f1_reorder: number;

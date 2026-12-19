@@ -87,7 +87,7 @@ export default async function LeaderboardPage() {
     {
       label: "The corpus",
       value: "664 images",
-      sub: "5 datasets · 7 engines benchmarked · 30-image public eval slice",
+      sub: "5 datasets · 7 paper engines + 1 added later · 30-image public eval slice",
     },
   ];
 
@@ -142,9 +142,10 @@ export default async function LeaderboardPage() {
       </div>
       {engines.length > benchmarkEngines.length && (
         <p className="hint" style={{ marginTop: -10, marginBottom: 20 }}>
-          Chart shows the seven paper-benchmark engines only, scored on the full n=664 corpus. Community
-          submissions (scored on the smaller 30-image public set, not directly comparable) appear in the full
-          results table below.
+          Chart shows the seven paper-benchmark engines only, scored on the full n=664 corpus. Sarvam was
+          added after the paper's engine list was fixed and is scored on the same 664 images, so its row in
+          the table below is comparable, but it is not part of the paper's analysis. Community submissions
+          (scored on the smaller 30-image public set, not directly comparable) also appear in the table.
         </p>
       )}
 
@@ -236,7 +237,9 @@ export default async function LeaderboardPage() {
         </p>
         <p style={{ margin: 0, color: "var(--ink-muted)", fontSize: 13, lineHeight: 1.6 }}>
           The seven "paper benchmark" rows are the full pooled results across all five project datasets (n=664),
-          computed directly from the project's own per-image result files. "community submission" rows are scored
+          computed directly from the project's own per-image result files. The "added after paper" row (Sarvam) is
+          scored the same way on the same 664 images, but only for CER, WER, F1 and ASIS/DAEP, not the paper's
+          error diagnosis. "community submission" rows are scored
           live, on request, against the smaller public eval set below, using the identical formulas. Note: across
           all 664 images and all 7 engines, F1 (reorder) and DAEP attach both come out to exactly 0 for every
           engine, every observed error turned out to be a genuine misread/structural break rather than a pure

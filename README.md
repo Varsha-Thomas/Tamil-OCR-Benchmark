@@ -1,6 +1,6 @@
 # Tamil OCR Benchmark
 
-A grapheme-aware benchmark for Tamil OCR: scripts that run and score seven OCR engines on 664 Tamil images, tools that diagnose *what kind* of mistakes each engine makes, and a public leaderboard.
+A grapheme-aware benchmark for Tamil OCR: scripts that run and score seven OCR engines (plus Sarvam, added later) on 664 Tamil images, tools that diagnose *what kind* of mistakes each engine makes, and a public leaderboard.
 
 **Live dashboard:** https://tamil-ocr-benchmark.vercel.app/
 
@@ -16,6 +16,7 @@ Tamil is written in aksharas, where a consonant, a vowel sign and a virama combi
 | Engine | Median CER | Median WER | ASIS (aksharas read intact) | 95% CI for ASIS | Images |
 |---|---|---|---|---|---|
 | Gemini | 0.000 | 0.000 | 87.8% | [82.8, 91.4] | 664 |
+| Sarvam* | 0.143 | 1.000 | 81.6% | [75.8, 85.9] | 664 |
 | EasyOCR | 0.500 | 1.000 | 37.4% | [32.7, 43.4] | 664 |
 | Chandra | 0.667 | 1.000 | 78.0% | [71.2, 83.0] | 664 |
 | Gemma | 0.667 | 1.000 | 59.8% | [50.1, 68.8] | 664 |
@@ -25,7 +26,9 @@ Tamil is written in aksharas, where a consonant, a vowel sign and a virama combi
 
 *Median CER and WER are per image (grapheme-cluster level, lower is better). ASIS is the share of reference aksharas that come through completely intact, summed over all images (higher is better). Images flagged as catastrophic outputs (runaway or looping text) are excluded from ASIS. The same numbers are on the live leaderboard. The 95% intervals are bootstrap intervals over images (2,000 resamples, images resampled within each dataset), computed by `scripts/r_asis_ci.py`.*
 
-**Which gaps are real?** Comparing two engines on the same images, Chandra is ahead of Gemma by 18.3 points of ASIS (95% CI 7.0 to 29.6), Gemini ahead of Chandra by 9.8 (6.5 to 15.5), Gemma ahead of EasyOCR by 22.4 (12.5 to 31.4) and Surya ahead of PaddleOCR-VL by 15.1 (6.3 to 23.4). Two gaps are *not* distinguishable: EasyOCR and Surya (0.3 points, CI -7.7 to 9.5) and Tesseract and PaddleOCR-VL (6.4 points, CI -1.0 to 12.6). The intervals are wide because a few long handwritten pages hold many aksharas.
+*\*Sarvam was added after the paper's engine list was fixed. It is scored on the same 664 images with the same CER, WER and ASIS code (`scripts/r_score_sarvam.py`), but it is not part of the paper's analysis or its three-layer error diagnosis. It returned an empty output for 122 of the 664 images, all of them small crops in IndicSTR12 and the synthetic words.*
+
+**Which gaps are real?** Comparing two engines on the same images, Chandra is ahead of Gemma by 18.3 points of ASIS (95% CI 7.0 to 29.6), Gemini ahead of Chandra by 9.8 (6.5 to 15.5), Gemma ahead of EasyOCR by 22.4 (12.5 to 31.4) and Surya ahead of PaddleOCR-VL by 15.1 (6.3 to 23.4). Two gaps are *not* distinguishable: EasyOCR and Surya (0.3 points, CI -7.7 to 9.5) and Tesseract and PaddleOCR-VL (6.4 points, CI -1.0 to 12.6). Sarvam is 6.2 points behind Gemini (95% CI 4.8 to 7.7) and 3.7 points ahead of Chandra (0.1 to 9.1, only just separable). The intervals are wide because a few long handwritten pages hold many aksharas.
 
 **Finding:** the error rate alone hides real differences. Chandra and Gemma tie at a median CER of 0.667, yet Chandra reads 78.0% of aksharas intact against Gemma's 59.8%. EasyOCR has a lower median CER (0.500) than Chandra or Gemma but keeps only 37.4% of aksharas intact. Surya and PaddleOCR-VL also tie at 1.000, but at 37.1% and 21.3% intact. Two caveats apply to those last rows: Surya's layout step skips small word crops and returns nothing, and PaddleOCR-VL never returns an empty string, so its failures look like confident transcriptions in other scripts (Tibetan, digits and others).
 
@@ -36,6 +39,7 @@ The pooled table hides where each engine breaks. Each cell is **median CER / ASI
 | Engine | Handwritten pages (64) | Synthetic text (100) | Handwritten words (100) | Synthetic words (100) | IndicSTR12 scene text (300) |
 |---|---|---|---|---|---|
 | Gemini | 0.000 / 90.6% | 0.000 / 93.4% | 0.000 / 86.9% | 0.333 / 59.7% | 0.000 / 80.8% |
+| Sarvam* | 0.091 / 86.4% | 0.000 / 97.0% | 0.134 / 78.3% | 1.000 / 37.6% | 0.500 / 64.0% |
 | Chandra | 0.257 / 88.8% | 0.000 / 86.1% | 0.800 / 41.7% | 1.000 / 27.4% | 1.000 / 41.1% |
 | Gemma | 0.224 / 64.8% | 0.236 / 70.2% | 0.600 / 46.1% | 1.000 / 26.0% | 1.000 / 42.3% |
 | EasyOCR | 0.641 / 29.7% | 0.000 / 96.9% | 0.875 / 24.9% | 0.873 / 33.4% | 0.333 / 61.7% |
@@ -43,9 +47,10 @@ The pooled table hides where each engine breaks. Each cell is **median CER / ASI
 | Surya | 0.524 / 40.7% | 0.000 / 93.6% | 1.000 / 0.0% | 1.000 / 15.4% | 1.000 / 6.0% |
 | PaddleOCR-VL | 1.017 / 13.1% | 0.000 / 92.9% | 1.613 / 1.1% | 1.000 / 29.0% | 1.183 / 31.3% |
 
-- **Clean synthetic text is nearly solved.** Five of seven engines read 93 to 97% of aksharas intact with a median CER of 0.000. The engines separate on handwriting and scene text.
-- **Handwriting.** On handwritten pages Gemini reads 90.6% intact and Chandra 88.8%, against 64.8% for Gemma, 29.7% for EasyOCR and 17.5% for Tesseract. On handwritten words only Gemini is above 50% (86.9%; the next best is Gemma at 46.1%).
+- **Clean synthetic text is nearly solved.** Six of the eight engines read 93 to 97% of aksharas intact with a median CER of 0.000 (Sarvam's median is also 0.000, at 97.0%). The engines separate on handwriting and scene text.
+- **Handwriting.** On handwritten pages Gemini reads 90.6% intact, Chandra 88.8% and Sarvam 86.4%, against 64.8% for Gemma, 29.7% for EasyOCR and 17.5% for Tesseract. On handwritten words only Gemini (86.9%) and Sarvam (78.3%) are above 50%; the next best is Gemma at 46.1%.
 - **Surya** scores 0.0% on handwritten words and 6.0% on IndicSTR12 because it returns nothing for most small crops (layout step), not because it reads them badly.
+- **Sarvam** is strong on text it returns (97.0% on synthetic text, 78.3% on handwritten words) but returns an empty output for 48 of the 100 synthetic words and 74 of the 300 IndicSTR12 images, which pulls its ASIS down on those two sets.
 - **PaddleOCR-VL** has a median CER above 1 on handwritten words (1.613) and IndicSTR12 (1.183): its outputs are longer than the reference, which is the confident-hallucination behaviour described above.
 
 ### Why ASIS excludes catastrophic outputs but CER does not
@@ -77,7 +82,7 @@ The substitution rate, which is what the error diagnosis is built on, stays betw
 | Synthetic words | 100 | Synthetically rendered Tamil words (IIIT-ILOCR) | Provided with the dataset |
 | IndicSTR12 | 300 | Tamil scene-text images | Provided with the dataset |
 
-The handwritten pages were photographed for this project and have not been published, so they should not appear in any model's training data. IIIT-ILOCR and IndicSTR12 are public and may have been seen by some models. Gemini still leads on the unseen pages (ASIS 90.6%, with Chandra close at 88.8%), so its lead is not explained by memorised public data.
+The handwritten pages were photographed for this project and have not been published, so they should not appear in any model's training data. IIIT-ILOCR and IndicSTR12 are public and may have been seen by some models. Gemini still leads on the unseen pages (ASIS 90.6%, with Chandra and Sarvam close at 88.8% and 86.4%), so its lead is not explained by memorised public data.
 
 The images are **not** in this repository. IIIT-ILOCR and IndicSTR12 have their own licences, so get them from the original sources. The public dashboard shows a 30-image sample.
 
@@ -143,7 +148,7 @@ After step 3, each dataset folder also holds one output folder per engine (`tess
 pip install -r requirements.txt
 ```
 
-Install Tesseract (with the Tamil language data) separately, and install each engine's own package as needed (EasyOCR, Surya, PaddleOCR). API keys go in environment variables: `DATALAB_API_KEY` (Chandra), the Gemini key read by `genai.Client()` (Gemini and Gemma).
+Install Tesseract (with the Tamil language data) separately, and install each engine's own package as needed (EasyOCR, Surya, PaddleOCR). API keys go in environment variables: `DATALAB_API_KEY` (Chandra), the Gemini key read by `genai.Client()` (Gemini and Gemma), and `SARVAM_API_KEY` (Sarvam, added after the paper).
 
 ### 3. Run the engines
 
@@ -190,6 +195,8 @@ python scripts/r3_ci_engine_results.py .    # bootstrap confidence intervals
 python scripts/r3_6_fairness.py .           # effect of empty outputs on rankings
 python scripts/r3_6b_substitution_rate.py .
 python scripts/r3_7_postcorrection.py .     # post-correction demonstration
+python scripts/r_asis_ci.py .               # confidence intervals for the ASIS column
+python scripts/r_score_sarvam.py .          # Sarvam (added after the paper); writes sarvam_per_image.csv
 ```
 
 Rater agreement: `build_rater_form.py` builds a shuffled 60-item form and a hidden key; `score_rater_form.py <returned.xlsx>` computes κ with a bootstrap interval. Fixed random seeds are set inside each script.
@@ -210,13 +217,14 @@ Open http://localhost:3000. To save submissions to the shared leaderboard, set `
 - **One independent reader.** The only reader outside the team is a Tamil professor, who rated 60 edit-type items. Confidence intervals on a sample that size are wide.
 - **The handwritten sample is small.** There are 64 handwritten pages. Differences of a few points between engines on that set should not be read as a ranking.
 - **Two layers are exploratory.** Word validity and visual similarity reached only moderate agreement between readers (κ 0.36 to 0.44), so treat them as descriptive, not validated. The word-validity test also uses a lexicon that does not list every correct Tamil word, so it is a lower bound.
-- **Hosted models change.** Gemini, Gemma and Chandra results are a snapshot from 2026, and the prompt sensitivity of Gemma was not tested.
+- **Sarvam is a late addition.** It is scored once on the same images but was not part of the paper's analysis. It returned an empty output for 122 of 664 images, which count as complete misses; a separate padded-image retry run exists but is not used, so Sarvam is scored on a single pass.
+- **Hosted models change.** Gemini, Gemma, Chandra and Sarvam results are a snapshot from 2026, and the prompt sensitivity of Gemma was not tested.
 
 ## Notes
 
-- The Sarvam scripts in `scripts/` are from an early trial. Sarvam is not one of the seven benchmarked engines, and no Sarvam results are scored or reported here.
+- Sarvam was added after the engine list was fixed, so it is not part of the paper's seven-engine analysis. It is scored on all 664 images for CER, WER and ASIS/DAEP only (`scripts/r_score_sarvam.py`); the three-layer substitution diagnosis was not run for it. Its outputs come from `scripts/run_sarvam.py` and `scripts/run_sarvam_ds.py`, and its markdown output is cleaned the same way as Chandra's before scoring.
 - The 191,307-word Tamil lexicon used for word validity was built from words that occur at least twice in 275 books from FreeTamilEBooks. It is embedded in `scripts/run_crutch_v10.py`. If you reuse it, follow the licences of the original books.
-- Results from hosted models (Gemini, Gemma, Chandra) are a dated snapshot from 2026 and may change as the models are updated.
+- Results from hosted models (Gemini, Gemma, Chandra, Sarvam) are a dated snapshot from 2026 and may change as the models are updated.
 - Superseded script versions and early experiments are kept in `scripts/archive/`; `scripts/` holds the current ones.
 
 ## Citation

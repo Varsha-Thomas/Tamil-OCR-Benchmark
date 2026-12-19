@@ -60,7 +60,7 @@ export default function AboutPage() {
       </table>
       <p className="hint" style={{ marginTop: 10 }}>
         Pooled across all five datasets: <strong>n = 664</strong> images (663 for one engine with one unparseable
-        response), each scored by all seven engines. A 30-image stratified slice of this same corpus is public,
+        response), each scored by all seven engines. Sarvam, added after the paper's engine list was fixed, is scored on the same 664 images but is not part of the paper's analysis. A 30-image stratified slice of this same corpus is public,
         see the <Link href="/dataset" style={{ color: "var(--accent)", fontWeight: 600 }}>Dataset Viewer</Link>
         , and is also what any newly submitted model is scored against.
       </p>

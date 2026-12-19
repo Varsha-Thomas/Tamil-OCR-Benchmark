@@ -8,7 +8,7 @@ export type ResultRow = {
   label: string;
   color: string;
   generation?: string;
-  source: "benchmark" | "submission" | "local";
+  source: "benchmark" | "added" | "submission" | "local";
   median_cer: number;
   median_wer: number;
   catastrophic_rate: number;
@@ -27,7 +27,7 @@ const COLUMNS: { key: SortKey; display: string; align: "left" | "num" }[] = [
 
 export default function ResultsTable({ rows }: { rows: ResultRow[] }) {
   const [query, setQuery] = useState("");
-  const [sourceFilter, setSourceFilter] = useState<"all" | "benchmark" | "submission" | "local">("all");
+  const [sourceFilter, setSourceFilter] = useState<"all" | "benchmark" | "added" | "submission" | "local">("all");
   const [sortKey, setSortKey] = useState<SortKey>("median_cer");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
 
@@ -68,7 +68,7 @@ export default function ResultsTable({ rows }: { rows: ResultRow[] }) {
           aria-label="Search engines"
         />
         <div className="filter-chips">
-          {(["all", "benchmark", "submission", "local"] as const).map((s) => (
+          {(["all", "benchmark", "added", "submission", "local"] as const).map((s) => (
             <button
               key={s}
               type="button"
@@ -79,6 +79,8 @@ export default function ResultsTable({ rows }: { rows: ResultRow[] }) {
                 ? "All"
                 : s === "benchmark"
                 ? "Paper benchmark"
+                : s === "added"
+                ? "Added after paper"
                 : s === "submission"
                 ? "Community submission"
                 : "Local run"}
@@ -125,10 +127,10 @@ export default function ResultsTable({ rows }: { rows: ResultRow[] }) {
               <td>
                 <span
                   className={`badge ${
-                    r.source === "benchmark" ? "badge-benchmark" : r.source === "submission" ? "badge-submission" : "badge-local"
+                    r.source === "benchmark" ? "badge-benchmark" : r.source === "added" ? "badge-added" : r.source === "submission" ? "badge-submission" : "badge-local"
                   }`}
                 >
-                  {r.source === "benchmark" ? "paper benchmark" : r.source === "submission" ? "community submission" : "local run · unverified"}
+                  {r.source === "benchmark" ? "paper benchmark" : r.source === "added" ? "added after paper · full corpus" : r.source === "submission" ? "community submission" : "local run · unverified"}
                 </span>
               </td>
             </tr>

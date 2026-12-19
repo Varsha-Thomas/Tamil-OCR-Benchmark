@@ -8,7 +8,8 @@ percentile interval, fixed seed. The paired difference uses only the images that
 engines have a scored result for, and resamples those images together.
 
 Usage (project root):  python scripts/r_asis_ci.py . [engine_a engine_b]
-Reads data/raw/<dataset>/asis_daep_results_v2_<dataset>.csv (written by run_asis_daep_v2.py)."""
+Reads data/raw/<dataset>/asis_daep_results_v2_<dataset>.csv (written by run_asis_daep_v2.py),
+and sarvam_per_image.csv (written by r_score_sarvam.py) if it is present."""
 import csv, random, sys, collections
 from pathlib import Path
 
@@ -26,6 +27,14 @@ for d in DATASETS:
     for r in csv.DictReader(open(path, encoding="utf-8-sig")):
         if r["engine"] in data:
             data[r["engine"]][d][r["image"]] = (int(float(r["a_total"])), int(float(r["a_intact"])))
+
+# Sarvam was added after the paper's engine list was fixed; scored by r_score_sarvam.py
+SARVAM_CSV = ROOT / "sarvam_per_image.csv"
+if SARVAM_CSV.exists():
+    data["sarvam"] = {d: {} for d in DATASETS}
+    for r in csv.DictReader(open(SARVAM_CSV, encoding="utf-8-sig")):
+        if r["a_total"] != "":
+            data["sarvam"][r["dataset"]][r["image"]] = (int(r["a_total"]), int(r["a_intact"]))
 
 def asis(sample):
     tot = sum(t for t, _ in sample); ok = sum(i for _, i in sample)
@@ -60,3 +69,16 @@ for _ in range(N_BOOT):
             sa.append(data[A][d][k]); sb.append(data[B][d][k])
     diffs.append(asis(sa) - asis(sb))
 print(f"\n{A} minus {B}: {100*diff_point:+.1f} points, 95% CI [{100*pct(diffs,0.025):+.1f}, {100*pct(diffs,0.975):+.1f}]")
+
+if "sarvam" in data:
+    # own random stream, so adding Sarvam does not change any interval printed above
+    rng2 = random.Random(SEED + 1)
+    point = asis([v for d in DATASETS for v in data["sarvam"][d].values()])
+    boots = []
+    for _ in range(N_BOOT):
+        smp = []
+        for d in DATASETS:
+            items = list(data["sarvam"][d].values())
+            if items: smp += draw(rng2, items)
+        boots.append(asis(smp))
+    print(f"\nsarvam (added after the paper)  {100*point:5.1f}%  [{100*pct(boots,0.025):.1f}, {100*pct(boots,0.975):.1f}]")

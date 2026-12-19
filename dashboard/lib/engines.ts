@@ -14,6 +14,7 @@ export const ENGINE_ORDER = [
 ];
 
 export const ENGINE_LABEL: Record<string, string> = {
+  sarvam: "Sarvam",
   gemini: "Gemini",
   gemma: "Gemma",
   chandra: "Chandra",
@@ -26,6 +27,7 @@ export const ENGINE_LABEL: Record<string, string> = {
 // Resolved hex (not CSS var()) so the values are safe to use directly as SVG
 // fill/stroke colors and in color-math (e.g. opacity blending) in chart code.
 export const ENGINE_COLOR: Record<string, string> = {
+  sarvam: "#b5527a",
   gemini: "#2a78d6",
   gemma: "#eb6834",
   chandra: "#1baf7a",
