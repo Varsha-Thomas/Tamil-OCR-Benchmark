@@ -9,7 +9,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 
-import run_grapheme_cer_wer_f1_v5 as cer_mod   # CER, WER, reorder / misread F1
+import run_grapheme_cer_wer_f1_self_collected as cer_mod   # CER, WER, reorder / misread F1
 import run_asis_daep_v2 as asis_mod            # ASIS and DAEP
 
 REF = "தமிழ்"  # 3 grapheme clusters: த | மி | ழ்  (5 Unicode code points)

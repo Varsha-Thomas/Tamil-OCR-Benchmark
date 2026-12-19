@@ -214,7 +214,7 @@ Open http://localhost:3000. To save submissions to the shared leaderboard, set `
 
 - The 191,307-word Tamil lexicon used for word validity was built from words that occur at least twice in 275 books from FreeTamilEBooks. It is embedded in `scripts/run_crutch_v10.py`. If you reuse it, follow the licences of the original books.
 - Results from hosted models (Gemini, Gemma, Chandra) are a dated snapshot from 2026 and may change as the models are updated.
-- Older script versions (`_v2`, `_v3` and so on) are kept so the development history can be followed; `scripts/README.md` says which are current.
+- Superseded script versions and early experiments are kept in `scripts/archive/`; `scripts/` holds the current ones.
 
 ## Citation
 
