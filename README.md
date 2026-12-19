@@ -4,6 +4,8 @@ A grapheme-aware benchmark for Tamil OCR: scripts that run and score seven OCR e
 
 **Live dashboard:** https://tamil-ocr-benchmark.vercel.app/
 
+[![tests](https://github.com/Varsha-Thomas/Tamil-OCR-Benchmark/actions/workflows/tests.yml/badge.svg)](https://github.com/Varsha-Thomas/Tamil-OCR-Benchmark/actions/workflows/tests.yml)
+
 ![Leaderboard screenshot](docs/dashboard.png)
 
 ## Headline result
@@ -88,6 +90,15 @@ All scoring works on Unicode grapheme clusters, so a vowel sign or virama stays 
 |---|---|
 | `scripts/` | Python scripts for running the engines, scoring, and analysis. Start with [`scripts/README.md`](scripts/README.md), which maps the pipeline in order |
 | `dashboard/` | The Next.js leaderboard, dataset viewer, head-to-head page and model-submission page. See [`dashboard/README.md`](dashboard/README.md) |
+
+## Tests
+
+The core metrics (grapheme-cluster CER and WER, ASIS, and the DAEP categories) have unit tests built from small Tamil examples that can be checked by hand. They run on every push through GitHub Actions.
+
+```
+pip install regex pytest
+pytest
+```
 
 ## Reproduce the results
 
